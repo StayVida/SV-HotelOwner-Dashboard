@@ -10,6 +10,7 @@ interface LedgerItemProps {
 
 export function LedgerItem({ entry, index }: LedgerItemProps) {
     const isCredit = entry.type === "CR";
+    const isDebited = entry.type === "DR" || entry.via.toLowerCase().includes("platformcharges");
 
     return (
         <div
@@ -30,7 +31,11 @@ export function LedgerItem({ entry, index }: LedgerItemProps) {
                 <div className="flex-1">
                     <div className="flex items-center gap-2 mb-1">
                         <p className="font-bold text-foreground tracking-tight">
-                            {isCredit ? "Booking Payment" : "Withdrawal"}
+                            {isCredit
+                                ? "Booking Payment"
+                                : isDebited
+                                    ? "Debited"
+                                    : "Withdrawal"}
                         </p>
                         {entry.booking_id && (
                             <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-primary/20 text-primary">

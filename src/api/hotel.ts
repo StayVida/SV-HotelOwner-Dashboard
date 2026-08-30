@@ -175,7 +175,7 @@ export interface LedgerEntry {
     txn_date: string;
     via: string;
     transaction_id: string;
-    type: "CR" | "WITHDRAW";
+    type: "CR" | "WITHDRAW" | "DR";
     amount: number;
     balance_after: number;
 }
