@@ -22,15 +22,37 @@ export interface FeatureData {
     status: "enable" | "disable";
 }
 
+export interface RoomsQueryParams {
+    category?: string;
+    availability?: string;
+    search?: string;
+    page?: number;
+    size?: number;
+}
+
 interface RoomsResponse {
     status: number;
     message: string;
     data: RoomData[];
 }
 
-export const fetchRooms = async (): Promise<RoomData[]> => {
+interface RoomCategoriesResponse {
+    status?: number;
+    message?: string;
+    data?: string[];
+}
+
+export const fetchRooms = async (params?: RoomsQueryParams): Promise<RoomData[]> => {
     const token = localStorage.getItem("token");
-    const response = await fetch(`${API_BASE_URL}/owner/dashboard/allrooms`, {
+    const searchParams = new URLSearchParams();
+    if (params?.category && params.category !== "all") searchParams.set("category", params.category);
+    if (params?.availability && params.availability !== "all") searchParams.set("availability", params.availability);
+    if (params?.search?.trim()) searchParams.set("search", params.search.trim());
+    if (params?.page !== undefined) searchParams.set("page", String(params.page));
+    if (params?.size !== undefined) searchParams.set("size", String(params.size));
+    const qs = searchParams.toString();
+
+    const response = await fetch(`${API_BASE_URL}/owner/dashboard/allrooms${qs ? `?${qs}` : ""}`, {
         method: "GET",
         headers: {
             "Content-Type": "application/json",
@@ -44,7 +66,26 @@ export const fetchRooms = async (): Promise<RoomData[]> => {
     }
 
     const result: RoomsResponse = await response.json();
-    return result.data;
+    return result.data ?? [];
+};
+
+export const fetchRoomCategories = async (): Promise<string[]> => {
+    const token = localStorage.getItem("token");
+    const response = await fetch(`${API_BASE_URL}/owner/dashboard/room-categories`, {
+        method: "GET",
+        headers: {
+            "Content-Type": "application/json",
+            "x-api-key": API_key,
+            "Authorization": `Bearer ${token}`,
+        },
+    });
+
+    if (!response.ok) {
+        throw new Error("Failed to fetch room categories");
+    }
+
+    const result: RoomCategoriesResponse | string[] = await response.json();
+    return Array.isArray(result) ? result : (result.data ?? []);
 };
 
 export const fetchFeatures = async (): Promise<FeatureData[]> => {

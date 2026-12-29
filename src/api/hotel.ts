@@ -178,7 +178,47 @@ export interface LedgerEntry {
     type: "CR" | "WITHDRAW" | "DR";
     amount: number;
     balance_after: number;
+    customer_name?: string;
+    room_number?: number | string;
 }
+
+export interface WalletQueryParams {
+    search?: string;
+    txn_date?: string;
+    page?: number;
+    size?: number;
+}
+
+export interface WalletResponse {
+    balance?: number;
+    count?: number;
+    data: LedgerEntry[];
+}
+
+export const fetchWallet = async (params?: WalletQueryParams): Promise<WalletResponse> => {
+    const token = localStorage.getItem("token");
+    const searchParams = new URLSearchParams();
+    if (params?.search?.trim()) searchParams.set("search", params.search.trim());
+    if (params?.txn_date) searchParams.set("txn_date", params.txn_date);
+    if (params?.page !== undefined) searchParams.set("page", String(params.page));
+    if (params?.size !== undefined) searchParams.set("size", String(params.size));
+    const qs = searchParams.toString();
+
+    const response = await fetch(`${API_BASE_URL}/owner/dashboard/wallet${qs ? `?${qs}` : ""}`, {
+        method: "GET",
+        headers: {
+            "Content-Type": "application/json",
+            "x-api-key": API_key,
+            "Authorization": `Bearer ${token}`,
+        },
+    });
+
+    if (!response.ok) {
+        throw new Error("Failed to fetch wallet");
+    }
+
+    return await response.json();
+};
 
 interface LedgerResponse {
     count: number;

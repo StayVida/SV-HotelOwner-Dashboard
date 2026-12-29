@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
-import { fetchBookings } from "@/api/bookings";
+import { fetchBookings, searchBookings } from "@/api/bookings";
 import { BookingsHeader } from "@/components/bookings/BookingsHeader";
 import { BookingsFilter } from "@/components/bookings/BookingsFilter";
 import { BookingCard } from "@/components/bookings/BookingCard";
@@ -13,19 +14,64 @@ import { BookingDetailsDialog } from "@/components/BookingDetailsDialog";
 import { CreateOfflineBookingDialog } from "@/components/bookings/CreateOfflineBookingDialog";
 import { BookingData } from "@/api/bookings";
 
+const PAGE_SIZE = 20;
+
 const Bookings = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [paymentStatusFilter, setPaymentStatusFilter] = useState<string>("all");
-  const [sortBy, setSortBy] = useState<string>("checkin-asc");
+  const [sortBy, setSortBy] = useState<string>("latest");
+  const [startDate, setStartDate] = useState<string>("");
+  const [endDate, setEndDate] = useState<string>("");
+  const [page, setPage] = useState<number>(1);
   const [selectedBooking, setSelectedBooking] = useState<BookingData | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [newBookingOpen, setNewBookingOpen] = useState(false);
 
+  const trimmedSearch = searchQuery.trim();
+
   const { data: bookings, isLoading, error } = useQuery({
-    queryKey: ["bookings"],
-    queryFn: fetchBookings,
+    queryKey: ["bookings", trimmedSearch, statusFilter, paymentStatusFilter, sortBy, startDate, endDate, page],
+    queryFn: () => {
+      const commonParams = {
+        sortBy,
+        bookingStatus: statusFilter,
+        paymentStatus: paymentStatusFilter,
+        startDate: startDate || undefined,
+        endDate: endDate || undefined,
+        page,
+        size: PAGE_SIZE,
+      };
+      return trimmedSearch
+        ? searchBookings({ ...commonParams, query: trimmedSearch })
+        : fetchBookings(commonParams);
+    },
   });
+
+  const handleSearchChange = (q: string) => {
+    setSearchQuery(q);
+    setPage(1);
+  };
+  const handleStatusChange = (s: string) => {
+    setStatusFilter(s);
+    setPage(1);
+  };
+  const handlePaymentStatusChange = (s: string) => {
+    setPaymentStatusFilter(s);
+    setPage(1);
+  };
+  const handleSortChange = (s: string) => {
+    setSortBy(s);
+    setPage(1);
+  };
+  const handleStartDateChange = (d: string) => {
+    setStartDate(d);
+    setPage(1);
+  };
+  const handleEndDateChange = (d: string) => {
+    setEndDate(d);
+    setPage(1);
+  };
 
   const handleViewDetails = (booking: BookingData) => {
     setSelectedBooking(booking);
@@ -34,42 +80,15 @@ const Bookings = () => {
 
   const filteredAndSorted = useMemo(() => {
     if (!bookings) return [];
-
-    const matchesSearch = (b: typeof bookings[0]) => {
-      if (!searchQuery.trim()) return true;
-      const q = searchQuery.toLowerCase();
-      return (
-        b.name.toLowerCase().includes(q) ||
-        b.booking_ID.toLowerCase().includes(q) ||
-        b.room_ID.toLowerCase().includes(q)
-      );
-    };
-
-    const matchesStatus = (b: typeof bookings[0]) =>
-      statusFilter === "all" ? true : b.booking_Status === statusFilter;
-
-    const matchesPaymentStatus = (b: typeof bookings[0]) =>
-      paymentStatusFilter === "all" ? true : b.payment_Status === paymentStatusFilter;
-
-    const sorted = [...bookings]
-      .filter((b) => matchesSearch(b) && matchesStatus(b) && matchesPaymentStatus(b))
-      .sort((a, b) => {
-        switch (sortBy) {
-          case "checkin-asc":
-            return new Date(a.checkIn).getTime() - new Date(b.checkIn).getTime();
-          case "checkin-desc":
-            return new Date(b.checkIn).getTime() - new Date(a.checkIn).getTime();
-          case "amount-desc":
-            return b["gross amount"] - a["gross amount"];
-          case "amount-asc":
-            return a["gross amount"] - b["gross amount"];
-          default:
-            return 0;
-        }
-      });
-
-    return sorted;
-  }, [bookings, searchQuery, statusFilter, paymentStatusFilter, sortBy]);
+    // Server handles search, filtering, sorting, and pagination; keep client-side amount sort if selected
+    if (sortBy === "amount-desc") {
+      return [...bookings].sort((a, b) => b["gross amount"] - a["gross amount"]);
+    }
+    if (sortBy === "amount-asc") {
+      return [...bookings].sort((a, b) => a["gross amount"] - b["gross amount"]);
+    }
+    return bookings;
+  }, [bookings, sortBy]);
 
   if (isLoading) {
     return (
@@ -109,13 +128,17 @@ const Bookings = () => {
 
       <BookingsFilter
         searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
+        setSearchQuery={handleSearchChange}
         statusFilter={statusFilter}
-        setStatusFilter={setStatusFilter}
+        setStatusFilter={handleStatusChange}
         paymentStatusFilter={paymentStatusFilter}
-        setPaymentStatusFilter={setPaymentStatusFilter}
+        setPaymentStatusFilter={handlePaymentStatusChange}
         sortBy={sortBy}
-        setSortBy={setSortBy}
+        setSortBy={handleSortChange}
+        startDate={startDate}
+        setStartDate={handleStartDateChange}
+        endDate={endDate}
+        setEndDate={handleEndDateChange}
       />
 
       <div className="grid gap-4 sm:gap-6">
@@ -134,6 +157,24 @@ const Bookings = () => {
             onViewDetails={handleViewDetails}
           />
         ))}
+      </div>
+
+      <div className="flex items-center justify-between pt-2">
+        <Button
+          variant="outline"
+          disabled={page <= 1}
+          onClick={() => setPage((p) => Math.max(1, p - 1))}
+        >
+          Previous
+        </Button>
+        <span className="text-sm text-muted-foreground">Page {page}</span>
+        <Button
+          variant="outline"
+          disabled={filteredAndSorted.length < PAGE_SIZE}
+          onClick={() => setPage((p) => p + 1)}
+        >
+          Next
+        </Button>
       </div>
 
       <BookingDetailsDialog
