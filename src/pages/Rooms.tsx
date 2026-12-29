@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { fetchRooms, RoomData, registerRoomWithImages, updateRoom, deleteRoom } from "@/api/rooms";
+import { fetchRooms, fetchRoomCategories, RoomData, registerRoomWithImages, updateRoom, deleteRoom } from "@/api/rooms";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { toast } from "sonner";
@@ -41,6 +41,8 @@ import {
 const Rooms = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [availability, setAvailability] = useState<string>("all");
+  const [category, setCategory] = useState<string>("all");
+  const [page, setPage] = useState<number>(1);
   const [editingRoom, setEditingRoom] = useState<RoomData | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [roomToDelete, setRoomToDelete] = useState<{ roomId: string; hotelId: string } | null>(null);
@@ -48,9 +50,21 @@ const Rooms = () => {
 
   const queryClient = useQueryClient();
 
+  const { data: roomCategories = [] } = useQuery({
+    queryKey: ["roomCategories"],
+    queryFn: fetchRoomCategories,
+  });
+
   const { data: rooms = [], isLoading, error } = useQuery({
-    queryKey: ["rooms"],
-    queryFn: fetchRooms,
+    queryKey: ["rooms", category, availability, searchQuery, page],
+    queryFn: () =>
+      fetchRooms({
+        category,
+        availability,
+        search: searchQuery,
+        page,
+        size: 20,
+      }),
   });
 
   const mutation = useMutation({
@@ -289,7 +303,7 @@ const Rooms = () => {
               className="pl-9 h-10 sm:h-11"
             />
           </div>
-          <Select value={availability} onValueChange={setAvailability}>
+          <Select value={availability} onValueChange={(v) => { setAvailability(v); setPage(1); }}>
             <SelectTrigger className="h-10 sm:h-11">
               <div className="inline-flex items-center gap-2">
                 <Filter className="w-4 h-4 opacity-60" />
@@ -300,6 +314,22 @@ const Rooms = () => {
               <SelectItem value="all">All Availability</SelectItem>
               <SelectItem value="available">Available</SelectItem>
               <SelectItem value="occupied">Occupied</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={category} onValueChange={(v) => { setCategory(v); setPage(1); }}>
+            <SelectTrigger className="h-10 sm:h-11">
+              <div className="inline-flex items-center gap-2">
+                <Filter className="w-4 h-4 opacity-60" />
+                <SelectValue placeholder="Category" />
+              </div>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Categories</SelectItem>
+              {roomCategories.map((cat) => (
+                <SelectItem key={cat} value={cat}>
+                  {cat}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>

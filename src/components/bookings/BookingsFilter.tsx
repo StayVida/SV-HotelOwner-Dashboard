@@ -18,6 +18,10 @@ interface BookingsFilterProps {
   setPaymentStatusFilter: (status: string) => void;
   sortBy: string;
   setSortBy: (sort: string) => void;
+  startDate?: string;
+  setStartDate?: (date: string) => void;
+  endDate?: string;
+  setEndDate?: (date: string) => void;
 }
 
 export const BookingsFilter = ({
@@ -29,6 +33,10 @@ export const BookingsFilter = ({
   setPaymentStatusFilter,
   sortBy,
   setSortBy,
+  startDate = "",
+  setStartDate,
+  endDate = "",
+  setEndDate,
 }: BookingsFilterProps) => {
   return (
     <Card className="p-4 sm:p-5 border-border/50 bg-gradient-to-br from-card to-card/80 backdrop-blur">
@@ -83,13 +91,41 @@ export const BookingsFilter = ({
             </div>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="checkin-asc">Check-in: earliest</SelectItem>
+            <SelectItem value="latest">Latest bookings</SelectItem>
+            <SelectItem value="oldest">Oldest bookings</SelectItem>
+            <SelectItem value="checkin-asc">Check-in: proximity</SelectItem>
             <SelectItem value="checkin-desc">Check-in: latest</SelectItem>
             <SelectItem value="amount-desc">Amount: high-low</SelectItem>
             <SelectItem value="amount-asc">Amount: low-high</SelectItem>
           </SelectContent>
         </Select>
       </div>
+      {(setStartDate || setEndDate) && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4 mt-3">
+          {setStartDate && (
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground whitespace-nowrap">Check-in from:</span>
+              <Input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="h-9"
+              />
+            </div>
+          )}
+          {setEndDate && (
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground whitespace-nowrap">Check-in to:</span>
+              <Input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="h-9"
+              />
+            </div>
+          )}
+        </div>
+      )}
     </Card>
   );
 };

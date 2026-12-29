@@ -15,6 +15,21 @@ export interface BookingData {
     "payment left": number;
     name: string;
     phone_number: string;
+    createdAt?: string;
+}
+
+export interface BookingsQueryParams {
+    sortBy?: string;
+    paymentStatus?: string;
+    bookingStatus?: string;
+    startDate?: string;
+    endDate?: string;
+    page?: number;
+    size?: number;
+}
+
+export interface SearchBookingsParams extends BookingsQueryParams {
+    query: string;
 }
 
 interface BookingsResponse {
@@ -23,9 +38,25 @@ interface BookingsResponse {
     data: BookingData[];
 }
 
-export const fetchBookings = async (): Promise<BookingData[]> => {
+const buildBookingsQueryString = (params?: BookingsQueryParams & { query?: string }): string => {
+    if (!params) return "";
+    const searchParams = new URLSearchParams();
+    if (params.query?.trim()) searchParams.set("query", params.query.trim());
+    if (params.sortBy) searchParams.set("sortBy", params.sortBy);
+    if (params.paymentStatus && params.paymentStatus !== "all") searchParams.set("paymentStatus", params.paymentStatus);
+    if (params.bookingStatus && params.bookingStatus !== "all") searchParams.set("bookingStatus", params.bookingStatus);
+    if (params.startDate) searchParams.set("startDate", params.startDate);
+    if (params.endDate) searchParams.set("endDate", params.endDate);
+    if (params.page !== undefined) searchParams.set("page", String(params.page));
+    if (params.size !== undefined) searchParams.set("size", String(params.size));
+    const qs = searchParams.toString();
+    return qs ? `?${qs}` : "";
+};
+
+export const fetchBookings = async (params?: BookingsQueryParams): Promise<BookingData[]> => {
     const token = localStorage.getItem("token");
-    const response = await fetch(`${API_BASE_URL}/owner/dashboard/all-bookings`, {
+    const qs = buildBookingsQueryString(params);
+    const response = await fetch(`${API_BASE_URL}/owner/dashboard/all-bookings${qs}`, {
         method: "GET",
         headers: {
             "Content-Type": "application/json",
@@ -46,7 +77,34 @@ export const fetchBookings = async (): Promise<BookingData[]> => {
     }
 
     const result: BookingsResponse = await response.json();
-    return result.data;
+    return result.data ?? [];
+};
+
+export const searchBookings = async (params: SearchBookingsParams): Promise<BookingData[]> => {
+    const token = localStorage.getItem("token");
+    const qs = buildBookingsQueryString(params);
+    const response = await fetch(`${API_BASE_URL}/owner/dashboard/search-bookings${qs}`, {
+        method: "GET",
+        headers: {
+            "Content-Type": "application/json",
+            "x-api-key": API_key,
+            "Authorization": `Bearer ${token}`,
+        },
+    });
+
+    if (response.status === 404) {
+        const errorResult = await response.json();
+        if (errorResult.message === "No bookings found") {
+            return [];
+        }
+    }
+
+    if (!response.ok) {
+        throw new Error("Failed to search bookings");
+    }
+
+    const result: BookingsResponse = await response.json();
+    return result.data ?? [];
 };
 
 export interface BookingDetailsData {
